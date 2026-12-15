@@ -1,4 +1,6 @@
 mod db;
+mod library;
+mod metadata;
 mod models;
 mod paths;
 
