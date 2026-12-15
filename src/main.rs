@@ -1,5 +1,6 @@
 mod db;
 mod library;
+mod lyrics;
 mod metadata;
 mod models;
 mod paths;
