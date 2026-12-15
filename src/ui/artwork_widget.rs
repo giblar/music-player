@@ -1,5 +1,5 @@
 use gtk4 as gtk;
-use gtk::gdk;
+use gtk::{gdk, gio};
 use gtk::prelude::*;
 use std::collections::HashMap;
 use std::path::Path;
@@ -14,7 +14,8 @@ pub fn create_artwork_widget(
         let texture = if let Some(tex) = cache.get(path_str) {
             Some(tex.clone())
         } else if Path::new(path_str).is_file() {
-            match gdk::Texture::from_filename(path_str) {
+            let file = gio::File::for_path(path_str);
+            match gdk::Texture::from_file(&file) {
                 Ok(tex) => {
                     cache.insert(path_str.to_string(), tex.clone());
                     Some(tex)
@@ -29,7 +30,7 @@ pub fn create_artwork_widget(
             let picture = gtk::Picture::for_paintable(&tex);
             picture.set_size_request(size, size);
             picture.set_can_shrink(true);
-            picture.set_content_fit(gtk::ContentFit::Cover);
+            picture.set_keep_aspect_ratio(true);
             picture.add_css_class("muse-artwork-frame");
             return picture.upcast();
         }

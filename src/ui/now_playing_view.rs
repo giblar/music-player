@@ -197,42 +197,54 @@ impl NowPlayingView {
                 filter.add_pattern("*.lrc");
                 filter.add_pattern("*.LRC");
                 filter.add_pattern("*.txt");
-                let filters = gio::ListStore::new::<gtk::FileFilter>();
-                filters.append(&filter);
 
-                let dialog = gtk::FileDialog::builder()
-                    .title("Select Custom .lrc File")
-                    .filters(&filters)
-                    .build();
+                #[allow(deprecated)]
+                let dialog = gtk::FileChooserDialog::new(
+                    Some("Select Custom .lrc File"),
+                    Some(&win),
+                    gtk::FileChooserAction::Open,
+                    &[
+                        ("Cancel", gtk::ResponseType::Cancel),
+                        ("Open", gtk::ResponseType::Accept),
+                    ],
+                );
+                #[allow(deprecated)]
+                dialog.add_filter(&filter);
 
                 let st_inner = st.clone();
                 let cb_inner = cb.clone();
                 let loaded_inner = loaded_path.clone();
-                dialog.open(Some(&win), gio::Cancellable::NONE, move |res| {
-                    if let Ok(file) = res {
-                        if let Some(path) = file.path() {
-                            let load_res = st_inner
-                                .borrow_mut()
-                                .lyrics
-                                .load_custom_lrc(&audio_path, &path)
-                                .map(|_| ());
-                            match load_res {
-                                Ok(()) => {
-                                    // Force reload in view
-                                    *loaded_inner.borrow_mut() = None;
-                                    (cb_inner.show_toast)(format!(
-                                        "Loaded lyrics: {}",
-                                        path.file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("custom.lrc")
-                                    ));
-                                    (cb_inner.refresh_views)();
+                dialog.connect_response(move |dlg, resp| {
+                    if resp == gtk::ResponseType::Accept {
+                        #[allow(deprecated)]
+                        if let Some(file) = dlg.file() {
+                            if let Some(path) = file.path() {
+                                let load_res = st_inner
+                                    .borrow_mut()
+                                    .lyrics
+                                    .load_custom_lrc(&audio_path, &path)
+                                    .map(|_| ());
+                                match load_res {
+                                    Ok(()) => {
+                                        *loaded_inner.borrow_mut() = None;
+                                        (cb_inner.show_toast)(format!(
+                                            "Loaded lyrics: {}",
+                                            path.file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or("custom.lrc")
+                                        ));
+                                        (cb_inner.refresh_views)();
+                                    }
+                                    Err(e) => {
+                                        (cb_inner.show_toast)(format!("Failed to load .lrc: {}", e))
+                                    }
                                 }
-                                Err(e) => (cb_inner.show_toast)(format!("Failed to load .lrc: {}", e)),
                             }
                         }
                     }
+                    dlg.close();
                 });
+                dialog.present();
             });
         }
 

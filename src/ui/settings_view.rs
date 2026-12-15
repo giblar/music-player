@@ -52,35 +52,47 @@ impl SettingsView {
                 let Some(win) = win_weak.upgrade() else {
                     return;
                 };
-                let dialog = gtk::FileDialog::builder()
-                    .title("Select Music Folder")
-                    .build();
+                #[allow(deprecated)]
+                let dialog = gtk::FileChooserDialog::new(
+                    Some("Select Music Folder"),
+                    Some(&win),
+                    gtk::FileChooserAction::SelectFolder,
+                    &[
+                        ("Cancel", gtk::ResponseType::Cancel),
+                        ("Select", gtk::ResponseType::Accept),
+                    ],
+                );
                 let st_inner = st.clone();
                 let cb_inner = cb.clone();
-                dialog.select_folder(Some(&win), gio::Cancellable::NONE, move |res| {
-                    if let Ok(file) = res {
-                        if let Some(path) = file.path() {
-                            let path_str = path.to_string_lossy().to_string();
-                            let added = {
-                                let mut inner = st_inner.borrow_mut();
-                                if !inner.settings.music_folders.contains(&path_str) {
-                                    inner.settings.music_folders.push(path_str.clone());
-                                    let _ = inner.db.save_settings(&inner.settings);
-                                    true
+                dialog.connect_response(move |dlg, resp| {
+                    if resp == gtk::ResponseType::Accept {
+                        #[allow(deprecated)]
+                        if let Some(file) = dlg.file() {
+                            if let Some(path) = file.path() {
+                                let path_str = path.to_string_lossy().to_string();
+                                let added = {
+                                    let mut inner = st_inner.borrow_mut();
+                                    if !inner.settings.music_folders.contains(&path_str) {
+                                        inner.settings.music_folders.push(path_str.clone());
+                                        let _ = inner.db.save_settings(&inner.settings);
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                };
+                                if added {
+                                    (cb_inner.show_toast)(format!("Added folder: {}", path_str));
+                                    (cb_inner.refresh_views)();
+                                    (cb_inner.start_scan)();
                                 } else {
-                                    false
+                                    (cb_inner.show_toast)("Folder already in library".to_string());
                                 }
-                            };
-                            if added {
-                                (cb_inner.show_toast)(format!("Added folder: {}", path_str));
-                                (cb_inner.refresh_views)();
-                                (cb_inner.start_scan)();
-                            } else {
-                                (cb_inner.show_toast)("Folder already in library".to_string());
                             }
                         }
                     }
+                    dlg.close();
                 });
+                dialog.present();
             });
         }
         folder_actions.append(&add_folder_btn);

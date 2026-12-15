@@ -19,7 +19,7 @@ pub fn apply_theme_and_css(
 
     let is_dark = style_manager.is_dark();
     let css = build_neobrutalist_css(is_dark, intensity);
-    provider.load_from_string(&css);
+    provider.load_from_data(&css);
 
     if let Some(display) = Display::default() {
         gtk4::style_context_add_provider_for_display(
