@@ -1,3 +1,7 @@
+mod db;
+mod models;
+mod paths;
+
 fn main() {
-    println!("Hello, world!");
+    println!("Muse Music Player");
 }
