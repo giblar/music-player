@@ -1,5 +1,4 @@
 use gtk4 as gtk;
-use gtk::gio;
 use gtk::prelude::*;
 
 use crate::audio::AudioEngine;

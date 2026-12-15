@@ -143,3 +143,108 @@ fn collect_audio_files_recursive(dir: &Path, out: &mut Vec<PathBuf>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audio::AudioEngine;
+    use crate::lyrics::LyricsManager;
+    use crate::models::{SortField, SortOrder};
+    use std::io::Write;
+
+    /// Generates a minimal valid 1-second 44.1kHz 16-bit mono PCM WAV file.
+    fn write_test_wav(path: &Path) {
+        let sample_rate: u32 = 44100;
+        let num_channels: u16 = 1;
+        let bits_per_sample: u16 = 16;
+        let num_samples: u32 = sample_rate; // 1 second
+        let data_size = num_samples * (num_channels as u32) * (bits_per_sample as u32 / 8);
+        let byte_rate = sample_rate * (num_channels as u32) * (bits_per_sample as u32 / 8);
+        let block_align = num_channels * (bits_per_sample / 8);
+
+        let mut f = fs::File::create(path).unwrap();
+        f.write_all(b"RIFF").unwrap();
+        f.write_all(&(36 + data_size).to_le_bytes()).unwrap();
+        f.write_all(b"WAVE").unwrap();
+        f.write_all(b"fmt ").unwrap();
+        f.write_all(&16u32.to_le_bytes()).unwrap();
+        f.write_all(&1u16.to_le_bytes()).unwrap(); // PCM
+        f.write_all(&num_channels.to_le_bytes()).unwrap();
+        f.write_all(&sample_rate.to_le_bytes()).unwrap();
+        f.write_all(&byte_rate.to_le_bytes()).unwrap();
+        f.write_all(&block_align.to_le_bytes()).unwrap();
+        f.write_all(&bits_per_sample.to_le_bytes()).unwrap();
+        f.write_all(b"data").unwrap();
+        f.write_all(&data_size.to_le_bytes()).unwrap();
+        // Silence samples
+        let zeros = vec![0u8; data_size as usize];
+        f.write_all(&zeros).unwrap();
+    }
+
+    #[test]
+    fn test_end_to_end_scan_lyrics_and_gstreamer_probe() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "muse_e2e_test_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&tmp_dir);
+        fs::create_dir_all(&tmp_dir).unwrap();
+
+        let wav_path = tmp_dir.join("hello_muse.wav");
+        let lrc_path = tmp_dir.join("hello_muse.lrc");
+        let corrupt_path = tmp_dir.join("corrupt.mp3");
+        write_test_wav(&wav_path);
+        fs::write(&lrc_path, "[00:00.20]Hello Muse\n[00:00.80]Second Line\n").unwrap();
+        fs::write(&corrupt_path, b"not a real mp3 file").unwrap();
+
+        let db = Database::open_in_memory().unwrap();
+        let rx = spawn_library_scan(db.clone(), vec![tmp_dir.to_string_lossy().to_string()]);
+
+        let mut finished = None;
+        for msg in rx {
+            if let ScanProgress::Finished {
+                added_or_updated,
+                failed,
+                marked_unavailable,
+                ..
+            } = msg
+            {
+                finished = Some((added_or_updated, failed, marked_unavailable));
+            }
+        }
+        let (added, failed, unavailable) = finished.expect("scan must finish");
+        assert_eq!(added, 1, "valid WAV should be added");
+        assert_eq!(failed, 1, "corrupt MP3 should be skipped without crashing");
+        assert_eq!(unavailable, 0);
+
+        let tracks = db.list_tracks(SortField::Title, SortOrder::Asc, Some("hello_muse")).unwrap();
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].format, "WAV");
+        assert_eq!(tracks[0].sample_rate, Some(44100));
+        assert!(tracks[0].duration_ms >= 900);
+        assert!(tracks[0].is_available);
+
+        // Verify lyrics discovery + sync for scanned track
+        let mut lm = LyricsManager::new();
+        let lyrics = lm.get_for_track(&tracks[0].file_path).expect("should find .lrc");
+        assert!(lyrics.is_synchronized);
+        assert_eq!(lyrics.active_line_index(250, 0), Some(0));
+        assert_eq!(lyrics.active_line_index(850, 0), Some(1));
+
+        // Remove WAV and rescan -> must be marked unavailable
+        fs::remove_file(&wav_path).unwrap();
+        let rx2 = spawn_library_scan(db.clone(), vec![tmp_dir.to_string_lossy().to_string()]);
+        for _ in rx2 {}
+        let tracks_after = db.list_tracks(SortField::Title, SortOrder::Asc, None).unwrap();
+        assert_eq!(tracks_after.len(), 1);
+        assert!(!tracks_after[0].is_available);
+
+        // Probe GStreamer decoders and engine initialization
+        let formats = AudioEngine::probe_supported_formats();
+        assert!(!formats.is_empty());
+        let engine = AudioEngine::new(0.5, true).expect("GStreamer AudioEngine should initialize");
+        assert_eq!(engine.volume(), 0.5);
+
+        let _ = fs::remove_dir_all(&tmp_dir);
+    }
+}

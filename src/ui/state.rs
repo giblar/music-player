@@ -25,7 +25,6 @@ pub struct AppStateInner {
     pub search_query: String,
     pub library_grid_mode: bool,
     pub selected_playlist_id: Option<i64>,
-    pub is_seeking: bool,
     pub track_started_at: Option<Instant>,
     pub last_recorded_track_id: Option<i64>,
 }
@@ -36,7 +35,6 @@ pub type SharedState = Rc<RefCell<AppStateInner>>;
 pub struct UiCallbacks {
     pub play_tracks: Rc<dyn Fn(Vec<Track>, usize)>,
     pub open_playlist: Rc<dyn Fn(i64)>,
-    pub open_now_playing: Rc<dyn Fn()>,
     pub refresh_views: Rc<dyn Fn()>,
     pub start_scan: Rc<dyn Fn()>,
     pub show_toast: Rc<dyn Fn(String)>,
@@ -63,7 +61,6 @@ impl AppStateInner {
             search_query: String::new(),
             library_grid_mode: false,
             selected_playlist_id: None,
-            is_seeking: false,
             track_started_at: None,
             last_recorded_track_id: None,
         }

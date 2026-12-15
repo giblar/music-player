@@ -437,7 +437,6 @@ pub fn build_ui(app: &adw::Application) {
     let callbacks = UiCallbacks {
         play_tracks: play_tracks.clone(),
         open_playlist: open_playlist.clone(),
-        open_now_playing: open_now_playing.clone(),
         refresh_views: refresh_views.clone(),
         start_scan: start_scan.clone(),
         show_toast: show_toast.clone(),
