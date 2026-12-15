@@ -1,15 +1,24 @@
 use gtk4 as gtk;
 use gtk::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::models::Track;
+use crate::ui::anim;
 use crate::ui::artwork_widget::create_artwork_widget;
 use crate::ui::state::{SharedState, UiCallbacks};
+
+#[derive(Debug, Clone, Copy)]
+pub enum TrackChangeDirection {
+    Next,
+    Prev,
+    Select,
+}
 
 pub struct NowPlayingView {
     pub root: gtk::Box,
     artwork_container: gtk::Box,
+    meta_box: gtk::Box,
     title_label: gtk::Label,
     artist_label: gtk::Label,
     album_label: gtk::Label,
@@ -22,6 +31,7 @@ pub struct NowPlayingView {
     lyric_buttons: Rc<RefCell<Vec<gtk::Button>>>,
     last_active_line: Rc<RefCell<Option<usize>>>,
     loaded_track_path: Rc<RefCell<Option<String>>>,
+    scroll_gen: Rc<Cell<u64>>,
 }
 
 impl NowPlayingView {
@@ -53,29 +63,33 @@ impl NowPlayingView {
         artwork_container.set_halign(gtk::Align::Center);
         left_col.append(&artwork_container);
 
+        let meta_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
+
         let title_label = gtk::Label::new(Some("No track selected"));
         title_label.set_halign(gtk::Align::Start);
         title_label.set_wrap(true);
         title_label.add_css_class("muse-page-title");
-        left_col.append(&title_label);
+        meta_box.append(&title_label);
 
         let artist_label = gtk::Label::new(Some("—"));
         artist_label.set_halign(gtk::Align::Start);
         artist_label.set_wrap(true);
         artist_label.add_css_class("muse-section-title");
-        left_col.append(&artist_label);
+        meta_box.append(&artist_label);
 
         let album_label = gtk::Label::new(Some("—"));
         album_label.set_halign(gtk::Align::Start);
         album_label.set_wrap(true);
         album_label.add_css_class("muse-muted");
-        left_col.append(&album_label);
+        meta_box.append(&album_label);
 
         let tech_label = gtk::Label::new(Some(""));
         tech_label.set_halign(gtk::Align::Start);
         tech_label.add_css_class("muse-badge");
         tech_label.set_visible(false);
-        left_col.append(&tech_label);
+        meta_box.append(&tech_label);
+
+        left_col.append(&meta_box);
 
         root.append(&left_col);
 
@@ -250,6 +264,7 @@ impl NowPlayingView {
         Self {
             root,
             artwork_container,
+            meta_box,
             title_label,
             artist_label,
             album_label,
@@ -262,7 +277,18 @@ impl NowPlayingView {
             lyric_buttons,
             last_active_line,
             loaded_track_path,
+            scroll_gen: Rc::new(Cell::new(0)),
         }
+    }
+
+    /// Triggers a crisp Neobrutalist directional slide + artwork stamp-in animation on track change.
+    pub fn animate_track_change(&self, direction: TrackChangeDirection) {
+        anim::trigger_temp_class(&self.artwork_container, "muse-art-pop", 260);
+        let dir_class = match direction {
+            TrackChangeDirection::Next | TrackChangeDirection::Select => "muse-skip-next",
+            TrackChangeDirection::Prev => "muse-skip-prev",
+        };
+        anim::trigger_temp_class(&self.meta_box, dir_class, 240);
     }
 
     /// Updates displayed track metadata and rebuilds the lyrics list only when the track changes.
@@ -448,13 +474,12 @@ impl NowPlayingView {
                 new_btn.remove_css_class("muse-lyric-line");
                 new_btn.add_css_class("muse-lyric-active");
 
-                // Auto-scroll smoothly so the active line sits near the upper-middle of the viewport
+                // Auto-scroll smoothly at ~60fps so the active lyric glides into view
                 let vadj = self.lyrics_scroller.vadjustment();
                 if let Some(bounds) = new_btn.compute_bounds(&self.lyrics_box) {
                     let page = vadj.page_size();
                     let target = (bounds.y() as f64 - page * 0.35).max(0.0);
-                    let max_val = (vadj.upper() - page).max(0.0);
-                    vadj.set_value(target.min(max_val));
+                    anim::animate_adjustment_to(&vadj, target, 240, &self.scroll_gen);
                 }
             }
         }

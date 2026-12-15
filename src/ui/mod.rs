@@ -1,4 +1,5 @@
 pub mod albums_view;
+pub mod anim;
 pub mod artists_view;
 pub mod artwork_widget;
 pub mod home_view;
@@ -27,7 +28,7 @@ use crate::ui::artists_view::ArtistsView;
 use crate::ui::artwork_widget::create_artwork_widget;
 use crate::ui::home_view::HomeView;
 use crate::ui::library_view::LibraryView;
-use crate::ui::now_playing_view::NowPlayingView;
+use crate::ui::now_playing_view::{NowPlayingView, TrackChangeDirection};
 use crate::ui::playlists_view::PlaylistsView;
 use crate::ui::settings_view::SettingsView;
 use crate::ui::state::{AppStateInner, SharedState, UiCallbacks};
@@ -113,7 +114,8 @@ pub fn build_ui(app: &adw::Application) {
     sidebar.add_css_class("muse-sidebar");
 
     let stack = gtk::Stack::new();
-    stack.set_transition_type(gtk::StackTransitionType::None);
+    stack.set_transition_type(gtk::StackTransitionType::Crossfade);
+    stack.set_transition_duration(160);
     stack.set_hexpand(true);
     stack.set_vexpand(true);
 
@@ -191,7 +193,9 @@ pub fn build_ui(app: &adw::Application) {
     bar_artist.add_css_class("muse-muted");
     bar_text_box.append(&bar_artist);
 
+    let bar_eq = anim::create_equalizer_widget();
     np_btn_box.append(&bar_text_box);
+    np_btn_box.append(&bar_eq);
     np_btn.set_child(Some(&np_btn_box));
     player_bar.append(&np_btn);
 
@@ -315,6 +319,7 @@ pub fn build_ui(app: &adw::Application) {
         let title_l = bar_title.clone();
         let artist_l = bar_artist.clone();
         let pp_btn = play_pause_btn.clone();
+        let eq = bar_eq.clone();
         Rc::new(move || {
             let (track_opt, play_state) = {
                 let inner = st.borrow();
@@ -340,10 +345,16 @@ pub fn build_ui(app: &adw::Application) {
                 let art = create_artwork_widget(None, 46, &mut inner.artwork_cache);
                 art_box.append(&art);
             }
-            pp_btn.set_label(match play_state {
-                PlaybackState::Playing => "⏸",
-                _ => "▶",
-            });
+            match play_state {
+                PlaybackState::Playing => {
+                    pp_btn.set_label("⏸");
+                    eq.add_css_class("muse-eq-playing");
+                }
+                _ => {
+                    pp_btn.set_label("▶");
+                    eq.remove_css_class("muse-eq-playing");
+                }
+            }
         })
     };
     *bar_update_hook.borrow_mut() = Some(update_player_bar.clone());
@@ -353,12 +364,16 @@ pub fn build_ui(app: &adw::Application) {
         let toast = show_toast.clone();
         let refresh = refresh_views.clone();
         let upd_bar = update_player_bar.clone();
+        let bar_txt = bar_text_box.clone();
+        let bar_art = bar_art_box.clone();
         Rc::new(move |tracks: Vec<Track>, start_idx: usize| {
             let res = st.borrow_mut().play_queue(tracks, start_idx);
             match res {
                 Ok(_) => {
                     upd_bar();
                     refresh();
+                    anim::trigger_temp_class(&bar_txt, "muse-skip-next", 230);
+                    anim::trigger_temp_class(&bar_art, "muse-art-pop", 250);
                 }
                 Err(err) => {
                     toast(err);
@@ -558,13 +573,18 @@ pub fn build_ui(app: &adw::Application) {
         let toast = show_toast.clone();
         let upd_bar = update_player_bar.clone();
         let refresh = refresh_views.clone();
+        let npv = now_playing_view.clone();
+        let bar_txt = bar_text_box.clone();
+        let bar_art = bar_art_box.clone();
         prev_btn.connect_clicked(move |_| {
+            let mut switched = false;
             let res = {
                 let mut inner = st.borrow_mut();
                 // If more than 3 seconds into track, restart current track first
                 if inner.audio.position_ms() > 3_000 {
                     inner.audio.seek_ms(0).map_err(|e| e.to_string())
                 } else if inner.queue.prev_manual().is_some() {
+                    switched = true;
                     inner.flush_current_history();
                     inner.play_current_in_queue().map(|_| ())
                 } else {
@@ -576,6 +596,11 @@ pub fn build_ui(app: &adw::Application) {
             }
             upd_bar();
             refresh();
+            if switched {
+                anim::trigger_temp_class(&bar_txt, "muse-skip-prev", 230);
+                anim::trigger_temp_class(&bar_art, "muse-art-pop", 250);
+                npv.animate_track_change(TrackChangeDirection::Prev);
+            }
         });
     }
 
@@ -585,10 +610,15 @@ pub fn build_ui(app: &adw::Application) {
         let toast = show_toast.clone();
         let upd_bar = update_player_bar.clone();
         let refresh = refresh_views.clone();
+        let npv = now_playing_view.clone();
+        let bar_txt = bar_text_box.clone();
+        let bar_art = bar_art_box.clone();
         next_btn.connect_clicked(move |_| {
+            let mut switched = false;
             let res = {
                 let mut inner = st.borrow_mut();
                 if inner.queue.next_manual().is_some() {
+                    switched = true;
                     inner.flush_current_history();
                     inner.play_current_in_queue().map(|_| ())
                 } else {
@@ -600,6 +630,11 @@ pub fn build_ui(app: &adw::Application) {
             }
             upd_bar();
             refresh();
+            if switched {
+                anim::trigger_temp_class(&bar_txt, "muse-skip-next", 230);
+                anim::trigger_temp_class(&bar_art, "muse-art-pop", 250);
+                npv.animate_track_change(TrackChangeDirection::Next);
+            }
         });
     }
 
@@ -684,6 +719,8 @@ pub fn build_ui(app: &adw::Application) {
         let toast = show_toast.clone();
         let upd_bar = update_player_bar.clone();
         let refresh = refresh_views.clone();
+        let bar_txt = bar_text_box.clone();
+        let bar_art = bar_art_box.clone();
 
         glib::timeout_add_local(Duration::from_millis(120), move || {
             // 1. Poll GStreamer events
@@ -703,6 +740,10 @@ pub fn build_ui(app: &adw::Application) {
                         };
                         if let Some(Err(e)) = res {
                             toast(e);
+                        } else if res.is_some() {
+                            anim::trigger_temp_class(&bar_txt, "muse-skip-next", 230);
+                            anim::trigger_temp_class(&bar_art, "muse-art-pop", 250);
+                            npv.animate_track_change(TrackChangeDirection::Next);
                         }
                         upd_bar();
                         refresh();
@@ -719,6 +760,9 @@ pub fn build_ui(app: &adw::Application) {
                             }
                             inner.sync_gapless_next();
                         }
+                        anim::trigger_temp_class(&bar_txt, "muse-skip-next", 230);
+                        anim::trigger_temp_class(&bar_art, "muse-art-pop", 250);
+                        npv.animate_track_change(TrackChangeDirection::Next);
                         upd_bar();
                         refresh();
                     }

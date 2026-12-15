@@ -6,54 +6,88 @@ use std::rc::Rc;
 use crate::ui::state::{SharedState, UiCallbacks};
 
 pub struct ArtistsView {
-    pub root: gtk::ScrolledWindow,
-    content: gtk::Box,
+    pub root: gtk::Stack,
+    list_content: gtk::Box,
+    detail_content: gtk::Box,
     selected_artist: Rc<RefCell<Option<String>>>,
 }
 
 impl ArtistsView {
     pub fn new() -> Self {
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 14);
-        content.set_margin_top(20);
-        content.set_margin_bottom(24);
-        content.set_margin_start(24);
-        content.set_margin_end(24);
+        let list_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+        list_content.set_margin_top(20);
+        list_content.set_margin_bottom(24);
+        list_content.set_margin_start(24);
+        list_content.set_margin_end(24);
 
-        let root = gtk::ScrolledWindow::builder()
+        let list_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .vexpand(true)
             .hexpand(true)
-            .child(&content)
+            .child(&list_content)
             .build();
+
+        let detail_content = gtk::Box::new(gtk::Orientation::Vertical, 14);
+        detail_content.set_margin_top(20);
+        detail_content.set_margin_bottom(24);
+        detail_content.set_margin_start(24);
+        detail_content.set_margin_end(24);
+
+        let detail_scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .hexpand(true)
+            .child(&detail_content)
+            .build();
+
+        let root = gtk::Stack::new();
+        root.set_transition_duration(210);
+        root.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
+        root.set_vexpand(true);
+        root.set_hexpand(true);
+        root.add_named(&list_scroll, Some("list"));
+        root.add_named(&detail_scroll, Some("detail"));
+        root.set_visible_child_name("list");
 
         Self {
             root,
-            content,
+            list_content,
+            detail_content,
             selected_artist: Rc::new(RefCell::new(None)),
         }
     }
 
     pub fn refresh(&self, state: &SharedState, callbacks: &UiCallbacks) {
-        while let Some(child) = self.content.first_child() {
-            self.content.remove(&child);
-        }
-
         if let Some(artist) = self.selected_artist.borrow().clone() {
             self.render_artist_detail(&artist, state, callbacks);
+            self.root
+                .set_transition_type(gtk::StackTransitionType::SlideLeft);
+            self.root.set_visible_child_name("detail");
             return;
+        }
+
+        self.render_artist_list(state, callbacks);
+        self.root
+            .set_transition_type(gtk::StackTransitionType::SlideRight);
+        self.root.set_visible_child_name("list");
+    }
+
+    fn render_artist_list(&self, state: &SharedState, callbacks: &UiCallbacks) {
+        while let Some(child) = self.list_content.first_child() {
+            self.list_content.remove(&child);
         }
 
         let title = gtk::Label::new(Some("ARTISTS"));
         title.set_halign(gtk::Align::Start);
         title.add_css_class("muse-page-title");
-        self.content.append(&title);
+        self.list_content.append(&title);
 
         let artists = state.borrow().db.list_artists().unwrap_or_default();
         if artists.is_empty() {
             let empty = gtk::Label::new(Some("No artists in your library yet."));
             empty.set_halign(gtk::Align::Start);
             empty.add_css_class("muse-muted");
-            self.content.append(&empty);
+            self.list_content.append(&empty);
             return;
         }
 
@@ -84,7 +118,7 @@ impl ArtistsView {
                 *sel.borrow_mut() = Some(artist_name.clone());
                 (cb.refresh_views)();
             });
-            self.content.append(&btn);
+            self.list_content.append(&btn);
         }
     }
 
@@ -94,6 +128,10 @@ impl ArtistsView {
         state: &SharedState,
         callbacks: &UiCallbacks,
     ) {
+        while let Some(child) = self.detail_content.first_child() {
+            self.detail_content.remove(&child);
+        }
+
         let tracks = state
             .borrow()
             .db
@@ -125,16 +163,19 @@ impl ArtistsView {
             });
         }
         top_bar.append(&play_all);
-        self.content.append(&top_bar);
+        self.detail_content.append(&top_bar);
 
         let heading = gtk::Label::new(Some(artist_name));
         heading.set_halign(gtk::Align::Start);
         heading.add_css_class("muse-page-title");
-        self.content.append(&heading);
+        self.detail_content.append(&heading);
 
         for (idx, track) in tracks.iter().enumerate() {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             row.add_css_class("muse-track-row");
+            if idx < 18 {
+                row.add_css_class("muse-row-enter");
+            }
 
             let play_btn = gtk::Button::new();
             play_btn.set_has_frame(false);
@@ -163,7 +204,7 @@ impl ArtistsView {
             dur_lbl.add_css_class("muse-muted");
             row.append(&dur_lbl);
 
-            self.content.append(&row);
+            self.detail_content.append(&row);
         }
     }
 }

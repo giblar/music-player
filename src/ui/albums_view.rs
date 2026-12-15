@@ -3,59 +3,94 @@ use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::ui::anim;
 use crate::ui::artwork_widget::create_artwork_widget;
 use crate::ui::state::{SharedState, UiCallbacks};
 
 pub struct AlbumsView {
-    pub root: gtk::ScrolledWindow,
-    content: gtk::Box,
+    pub root: gtk::Stack,
+    grid_content: gtk::Box,
+    detail_content: gtk::Box,
     selected_album: Rc<RefCell<Option<String>>>,
 }
 
 impl AlbumsView {
     pub fn new() -> Self {
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 16);
-        content.set_margin_top(20);
-        content.set_margin_bottom(24);
-        content.set_margin_start(24);
-        content.set_margin_end(24);
+        let grid_content = gtk::Box::new(gtk::Orientation::Vertical, 16);
+        grid_content.set_margin_top(20);
+        grid_content.set_margin_bottom(24);
+        grid_content.set_margin_start(24);
+        grid_content.set_margin_end(24);
 
-        let root = gtk::ScrolledWindow::builder()
+        let grid_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .vexpand(true)
             .hexpand(true)
-            .child(&content)
+            .child(&grid_content)
             .build();
+
+        let detail_content = gtk::Box::new(gtk::Orientation::Vertical, 16);
+        detail_content.set_margin_top(20);
+        detail_content.set_margin_bottom(24);
+        detail_content.set_margin_start(24);
+        detail_content.set_margin_end(24);
+
+        let detail_scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .hexpand(true)
+            .child(&detail_content)
+            .build();
+
+        let root = gtk::Stack::new();
+        root.set_transition_duration(210);
+        root.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
+        root.set_vexpand(true);
+        root.set_hexpand(true);
+        root.add_named(&grid_scroll, Some("grid"));
+        root.add_named(&detail_scroll, Some("detail"));
+        root.set_visible_child_name("grid");
 
         Self {
             root,
-            content,
+            grid_content,
+            detail_content,
             selected_album: Rc::new(RefCell::new(None)),
         }
     }
 
     pub fn refresh(&self, state: &SharedState, callbacks: &UiCallbacks) {
-        while let Some(child) = self.content.first_child() {
-            self.content.remove(&child);
-        }
-
         let selected = self.selected_album.borrow().clone();
         if let Some(album_name) = selected {
             self.render_album_detail(&album_name, state, callbacks);
+            self.root
+                .set_transition_type(gtk::StackTransitionType::SlideLeft);
+            self.root.set_visible_child_name("detail");
             return;
+        }
+
+        self.render_album_grid(state, callbacks);
+        self.root
+            .set_transition_type(gtk::StackTransitionType::SlideRight);
+        self.root.set_visible_child_name("grid");
+    }
+
+    fn render_album_grid(&self, state: &SharedState, callbacks: &UiCallbacks) {
+        while let Some(child) = self.grid_content.first_child() {
+            self.grid_content.remove(&child);
         }
 
         let title = gtk::Label::new(Some("ALBUMS"));
         title.set_halign(gtk::Align::Start);
         title.add_css_class("muse-page-title");
-        self.content.append(&title);
+        self.grid_content.append(&title);
 
         let albums = state.borrow().db.list_albums().unwrap_or_default();
         if albums.is_empty() {
             let empty = gtk::Label::new(Some("No albums in your library yet."));
             empty.set_halign(gtk::Align::Start);
             empty.add_css_class("muse-muted");
-            self.content.append(&empty);
+            self.grid_content.append(&empty);
             return;
         }
 
@@ -110,7 +145,7 @@ impl AlbumsView {
             flow.insert(&btn, -1);
         }
 
-        self.content.append(&flow);
+        self.grid_content.append(&flow);
     }
 
     fn render_album_detail(
@@ -119,6 +154,10 @@ impl AlbumsView {
         state: &SharedState,
         callbacks: &UiCallbacks,
     ) {
+        while let Some(child) = self.detail_content.first_child() {
+            self.detail_content.remove(&child);
+        }
+
         let tracks = state
             .borrow()
             .db
@@ -150,9 +189,9 @@ impl AlbumsView {
             });
         }
         top_bar.append(&play_all);
-        self.content.append(&top_bar);
+        self.detail_content.append(&top_bar);
 
-        // Album Hero Card
+        // Album Hero Card with stamp-in pop animation on open
         let hero = gtk::Box::new(gtk::Orientation::Horizontal, 16);
         hero.add_css_class("muse-card");
         let art_path = tracks.first().and_then(|t| t.artwork_path.as_deref());
@@ -160,6 +199,7 @@ impl AlbumsView {
             let mut st = state.borrow_mut();
             create_artwork_widget(art_path, 128, &mut st.artwork_cache)
         };
+        anim::trigger_temp_class(&art, "muse-art-pop", 280);
         hero.append(&art);
 
         let meta = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -178,11 +218,14 @@ impl AlbumsView {
         sub_lbl.add_css_class("muse-muted");
         meta.append(&sub_lbl);
         hero.append(&meta);
-        self.content.append(&hero);
+        self.detail_content.append(&hero);
 
         for (idx, track) in tracks.iter().enumerate() {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             row.add_css_class("muse-track-row");
+            if idx < 18 {
+                row.add_css_class("muse-row-enter");
+            }
 
             let num = track
                 .track_number
@@ -211,7 +254,7 @@ impl AlbumsView {
             dur_lbl.add_css_class("muse-muted");
             row.append(&dur_lbl);
 
-            self.content.append(&row);
+            self.detail_content.append(&row);
         }
     }
 }

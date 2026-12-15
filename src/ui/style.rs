@@ -132,14 +132,17 @@ window, .muse-window {{
     font-weight: 800;
     font-size: 14px;
     margin-bottom: 4px;
+    transition: background-color 110ms ease-out, box-shadow 90ms ease-out, transform 90ms ease-out;
 }}
 
 .muse-nav-btn:hover {{
     background-color: {row_hover};
+    transform: translate(-1px, -1px);
 }}
 
 .muse-nav-btn:active {{
     box-shadow: {shadow_active_px}px {shadow_active_px}px 0px {shadow_color};
+    transform: translate(2px, 2px);
 }}
 
 .muse-nav-btn.muse-nav-active {{
@@ -155,6 +158,17 @@ window, .muse-window {{
     border-radius: 0px;
     box-shadow: {shadow_px}px {shadow_px}px 0px {shadow_color};
     padding: 14px;
+    transition: transform 110ms ease-out, box-shadow 110ms ease-out, background-color 110ms ease-out;
+}}
+
+button.muse-card:hover {{
+    background-color: {row_hover};
+    transform: translate(-2px, -2px);
+}}
+
+button.muse-card:active {{
+    box-shadow: {shadow_active_px}px {shadow_active_px}px 0px {shadow_color};
+    transform: translate(2px, 2px);
 }}
 
 .muse-card-accent {{
@@ -193,14 +207,17 @@ window, .muse-window {{
     font-weight: 800;
     padding: 6px 12px;
     min-height: 32px;
+    transition: background-color 100ms ease-out, box-shadow 80ms ease-out, transform 80ms ease-out;
 }}
 
 .muse-btn:hover {{
     background-color: {row_hover};
+    transform: translate(-1px, -1px);
 }}
 
 .muse-btn:active {{
     box-shadow: {shadow_active_px}px {shadow_active_px}px 0px {shadow_color};
+    transform: translate(2px, 2px);
 }}
 
 .muse-btn-primary {{
@@ -213,15 +230,18 @@ window, .muse-window {{
     font-weight: 900;
     padding: 6px 14px;
     min-height: 34px;
+    transition: background-color 100ms ease-out, box-shadow 80ms ease-out, transform 80ms ease-out;
 }}
 
 .muse-btn-primary:hover {{
     background-color: {accent_mint};
     color: #111111;
+    transform: translate(-1px, -1px);
 }}
 
 .muse-btn-primary:active {{
     box-shadow: {shadow_active_px}px {shadow_active_px}px 0px {shadow_color};
+    transform: translate(2px, 2px);
 }}
 
 .muse-btn-mint {{
@@ -233,10 +253,16 @@ window, .muse-window {{
     box-shadow: {shadow_px}px {shadow_px}px 0px {shadow_color};
     font-weight: 800;
     padding: 6px 12px;
+    transition: background-color 100ms ease-out, box-shadow 80ms ease-out, transform 80ms ease-out;
+}}
+
+.muse-btn-mint:hover {{
+    transform: translate(-1px, -1px);
 }}
 
 .muse-btn-mint:active {{
     box-shadow: {shadow_active_px}px {shadow_active_px}px 0px {shadow_color};
+    transform: translate(2px, 2px);
 }}
 
 .muse-btn-danger {{
@@ -248,10 +274,16 @@ window, .muse-window {{
     box-shadow: {shadow_px}px {shadow_px}px 0px {shadow_color};
     font-weight: 800;
     padding: 6px 12px;
+    transition: background-color 100ms ease-out, box-shadow 80ms ease-out, transform 80ms ease-out;
+}}
+
+.muse-btn-danger:hover {{
+    transform: translate(-1px, -1px);
 }}
 
 .muse-btn-danger:active {{
     box-shadow: {shadow_active_px}px {shadow_active_px}px 0px {shadow_color};
+    transform: translate(2px, 2px);
 }}
 
 .muse-btn-toggle-active {{
@@ -344,10 +376,12 @@ window, .muse-window {{
     box-shadow: {shadow_px}px {shadow_px}px 0px {shadow_color};
     padding: 8px 12px;
     margin-bottom: 6px;
+    transition: background-color 100ms ease-out, transform 100ms ease-out, box-shadow 100ms ease-out;
 }}
 
 .muse-track-row:hover {{
     background-color: {row_hover};
+    transform: translate(-2px, -1px);
 }}
 
 .muse-track-row-unavailable {{
@@ -394,12 +428,14 @@ scale.muse-scale slider {{
     font-size: 17px;
     font-weight: 700;
     padding: 8px 14px;
+    transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out, transform 150ms ease-out;
 }}
 
 .muse-lyric-line:hover {{
     background-color: {row_hover};
     border-color: {border_color};
     color: {fg_primary};
+    transform: translateX(4px);
 }}
 
 .muse-lyric-active {{
@@ -412,6 +448,148 @@ scale.muse-scale slider {{
     font-size: 20px;
     font-weight: 900;
     padding: 10px 14px;
+    transform: translate(-2px, -2px);
+    animation: muse-lyric-pop 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out, transform 150ms ease-out;
+}}
+
+/* === KEYFRAME ANIMATIONS === */
+
+@keyframes muse-lyric-pop {{
+    0% {{
+        opacity: 0.72;
+        transform: translateX(-8px) scale(0.98);
+    }}
+    65% {{
+        opacity: 1.0;
+        transform: translate(-3px, -3px) scale(1.01);
+    }}
+    100% {{
+        opacity: 1.0;
+        transform: translate(-2px, -2px) scale(1.0);
+    }}
+}}
+
+@keyframes muse-slide-next {{
+    0% {{
+        opacity: 0.25;
+        transform: translateX(22px);
+    }}
+    100% {{
+        opacity: 1.0;
+        transform: translateX(0px);
+    }}
+}}
+
+@keyframes muse-slide-prev {{
+    0% {{
+        opacity: 0.25;
+        transform: translateX(-22px);
+    }}
+    100% {{
+        opacity: 1.0;
+        transform: translateX(0px);
+    }}
+}}
+
+@keyframes muse-stamp-in {{
+    0% {{
+        opacity: 0.4;
+        transform: scale(0.92) translate(3px, 3px);
+    }}
+    70% {{
+        opacity: 1.0;
+        transform: scale(1.02) translate(-1px, -1px);
+    }}
+    100% {{
+        opacity: 1.0;
+        transform: scale(1.0) translate(0px, 0px);
+    }}
+}}
+
+@keyframes muse-row-enter {{
+    0% {{
+        opacity: 0.0;
+        transform: translateY(10px);
+    }}
+    100% {{
+        opacity: 1.0;
+        transform: translateY(0px);
+    }}
+}}
+
+.muse-skip-next {{
+    animation: muse-slide-next 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+.muse-skip-prev {{
+    animation: muse-slide-prev 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+.muse-art-pop {{
+    animation: muse-stamp-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+.muse-row-enter {{
+    animation: muse-row-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+/* Neobrutalist Playing Equalizer Bars */
+.muse-eq {{
+    padding: 2px;
+}}
+
+.muse-eq-bar {{
+    background-color: {fg_muted};
+    border: 1px solid {border_color};
+    border-radius: 0px;
+    min-height: 4px;
+    transform-origin: bottom center;
+    transform: scaleY(0.25);
+    transition: background-color 140ms ease-out, transform 140ms ease-out;
+}}
+
+.muse-eq-playing .muse-eq-bar {{
+    background-color: {accent_yellow};
+}}
+
+.muse-eq-playing .muse-eq-bar-1 {{
+    animation: muse-eq-bounce-1 520ms infinite alternate ease-in-out;
+}}
+
+.muse-eq-playing .muse-eq-bar-2 {{
+    background-color: {accent_mint};
+    animation: muse-eq-bounce-2 410ms infinite alternate ease-in-out;
+}}
+
+.muse-eq-playing .muse-eq-bar-3 {{
+    background-color: {accent_coral};
+    animation: muse-eq-bounce-3 480ms infinite alternate ease-in-out;
+}}
+
+.muse-eq-playing .muse-eq-bar-4 {{
+    background-color: {accent_yellow};
+    animation: muse-eq-bounce-4 370ms infinite alternate ease-in-out;
+}}
+
+@keyframes muse-eq-bounce-1 {{
+    0%   {{ transform: scaleY(0.25); }}
+    100% {{ transform: scaleY(1.0); }}
+}}
+
+@keyframes muse-eq-bounce-2 {{
+    0%   {{ transform: scaleY(0.35); }}
+    100% {{ transform: scaleY(0.95); }}
+}}
+
+@keyframes muse-eq-bounce-3 {{
+    0%   {{ transform: scaleY(0.2); }}
+    100% {{ transform: scaleY(0.85); }}
+}}
+
+@keyframes muse-eq-bounce-4 {{
+    0%   {{ transform: scaleY(0.4); }}
+    100% {{ transform: scaleY(1.0); }}
 }}
 "#
     )
